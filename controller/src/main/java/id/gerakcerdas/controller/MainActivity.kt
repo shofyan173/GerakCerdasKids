@@ -13,7 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,6 +53,7 @@ private fun ControllerHome() {
     var status by remember { mutableStateOf("Masukkan alamat IP Android TV.") }
     var poseDetected by remember { mutableStateOf(false) }
     var detectedMotion by remember { mutableStateOf("BELUM ADA GERAKAN") }
+    var posePoints by remember { mutableStateOf(emptyList<Offset>()) }
     var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val client = remember { MotionSocket() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
@@ -83,9 +87,10 @@ private fun ControllerHome() {
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 onMotion = { if (connected) client.send(it) },
                 onStatus = { status = it },
-                onPoseUpdate = { visible, motion ->
+                onPoseUpdate = { visible, motion, points ->
                     poseDetected = visible
                     if (motion != null) detectedMotion = motion
+                    posePoints = points
                 }
             )
         } else {
@@ -105,7 +110,7 @@ private fun CameraPoseView(
     modifier: Modifier,
     onMotion: (String) -> Unit,
     onStatus: (String) -> Unit,
-    onPoseUpdate: (Boolean, String?) -> Unit
+    onPoseUpdate: (Boolean, String?, List<Offset>) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -114,9 +119,21 @@ private fun CameraPoseView(
         PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build())
     }
     val tracker = remember { PoseMotionTracker(onMotion) }
+    var activeCamera by remember { mutableStateOf<Camera?>(null) }
+    var wideSupported by remember { mutableStateOf(false) }
+    var wideMode by remember { mutableStateOf(true) }
+    var wideMinRatio by remember { mutableFloatStateOf(1f) }
 
+    DisposableEffect(detector, executor) {
+        onDispose {
+            detector.close()
+            executor.shutdown()
+        }
+    }
+
+    Box(modifier) {
     AndroidView(
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             val previewView = PreviewView(ctx)
             val providerFuture = ProcessCameraProvider.getInstance(ctx)
@@ -135,10 +152,16 @@ private fun CameraPoseView(
                             .addOnSuccessListener { pose ->
                                 if (pose.allPoseLandmarks.isNotEmpty()) {
                                     tracker.process(pose, media.width)
-                                    onPoseUpdate(true, tracker.currentMotion)
+                                    val points = pose.allPoseLandmarks.map {
+                                        Offset(
+                                            (it.position.x / media.width.toFloat()).coerceIn(0f, 1f),
+                                            (it.position.y / media.height.toFloat()).coerceIn(0f, 1f)
+                                        )
+                                    }
+                                    onPoseUpdate(true, tracker.currentMotion, points)
                                     onStatus("Tubuh terdeteksi. Ikuti gerakan di layar TV.")
                                 } else {
-                                    onPoseUpdate(false, null)
+                                    onPoseUpdate(false, null, emptyList())
                                 }
                             }
                             .addOnFailureListener {
@@ -148,7 +171,13 @@ private fun CameraPoseView(
                             .addOnCompleteListener { proxy.close() }
                     }
                     provider.unbindAll()
-                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+                    val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+                    activeCamera = camera
+                    camera.cameraInfo.zoomState.observe(lifecycleOwner) { zoom ->
+                        wideMinRatio = zoom.minZoomRatio
+                        wideSupported = zoom.minZoomRatio < 0.99f
+                        if (wideSupported && wideMode) camera.cameraControl.setZoomRatio(zoom.minZoomRatio)
+                    }
                 } catch (e: Exception) {
                     onStatus("Kamera tidak dapat dibuka: ${e.localizedMessage ?: "error"}")
                 }
@@ -156,6 +185,26 @@ private fun CameraPoseView(
             previewView
         }
     )
+    Canvas(Modifier.fillMaxSize()) {
+        val indices = listOf(11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28).map { posePoints.getOrNull(it) }
+        val links = listOf(0 to 2, 2 to 4, 1 to 3, 3 to 5, 0 to 6, 1 to 7, 6 to 7, 6 to 8, 8 to 10, 7 to 9, 9 to 11, 0 to 1)
+        links.forEach { (a, b) ->
+            val pa = indices.getOrNull(a)
+            val pb = indices.getOrNull(b)
+            if (pa != null && pb != null) drawLine(Color(0xFF38E8B5), Offset(pa.x * size.width, pa.y * size.height), Offset(pb.x * size.width, pb.y * size.height), 5f)
+        }
+        indices.forEach { p -> if (p != null) drawCircle(Color(0xFFFFD166), 8f, Offset(p.x * size.width, p.y * size.height)) }
+    }
+    if (wideSupported) {
+        Button(
+            onClick = {
+                wideMode = !wideMode
+                activeCamera?.cameraControl?.setZoomRatio(if (wideMode) wideMinRatio else 1f)
+            },
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(10.dp)
+        ) { Text(if (wideMode) "WIDE AKTIF" else "KAMERA NORMAL") }
+    }
+    }
 }
 
 private class PoseMotionTracker(private val emit: (String) -> Unit) {
