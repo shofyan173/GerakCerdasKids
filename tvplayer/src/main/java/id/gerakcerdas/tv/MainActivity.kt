@@ -31,6 +31,7 @@ import java.net.ServerSocket
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private lateinit var server: MotionServer
@@ -94,7 +95,7 @@ private fun TvHome(server: MotionServer) {
             }
         }
     } else {
-        GamePlayScreen(selected!!, onBack = { selected = null })
+        GamePlayScreen(selected!!, sessionMinutes.toInt(), onBack = { selected = null })
     }
     if (showParent) {
         AlertDialog(
@@ -125,13 +126,15 @@ private fun TvHome(server: MotionServer) {
 }
 
 @Composable
-private fun GamePlayScreen(game: GameDefinition, onBack: () -> Unit) {
+private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val tts = remember { TextToSpeech(context, null) }
     DisposableEffect(tts) { onDispose { tts.shutdown() } }
     LaunchedEffect(game.id) { tts.language = Locale("id", "ID"); tts.speak(game.instruction, TextToSpeech.QUEUE_FLUSH, null, "game-instruction") }
     val command = MainActivity.motionCommand
     val globalScore = MainActivity.score
+    var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
+    LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
@@ -147,7 +150,10 @@ private fun GamePlayScreen(game: GameDefinition, onBack: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(game.title, color = Color.White, style = MaterialTheme.typography.headlineLarge)
-            Text("Skor: $globalScore", color = Color(0xFFFFD166), style = MaterialTheme.typography.titleLarge)
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Skor: $globalScore", color = Color(0xFFFFD166), style = MaterialTheme.typography.titleLarge)
+                Text("Sisa waktu: ${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}", color = Color.White)
+            }
         }
         if (isMovement) {
             Text(game.instruction, color = Color.White, style = MaterialTheme.typography.headlineMedium)
