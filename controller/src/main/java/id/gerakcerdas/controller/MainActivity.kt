@@ -144,7 +144,6 @@ private class PoseMotionTracker(private val emit: (String) -> Unit) {
         val leftWrist = pose.getPoseLandmark(PoseLandmark.LEFT_WRIST)?.position
         val rightWrist = pose.getPoseLandmark(PoseLandmark.RIGHT_WRIST)?.position
         if (nose == null || leftShoulder == null || rightShoulder == null) return
-        val shoulderY = (leftShoulder.y + rightShoulder.y) / 2f
         if (baselineHeadY == null) baselineHeadY = nose.y
         val baseline = baselineHeadY ?: nose.y
         val command = when {
@@ -163,7 +162,6 @@ private class PoseMotionTracker(private val emit: (String) -> Unit) {
         val now = System.currentTimeMillis()
         if (now - last.get() > 650 && last.getAndSet(now) < now) {
             emit(command)
-            if (command == "JUMP" || command == "DUCK") baselineHeadY = nose.y
         }
     }
 }
