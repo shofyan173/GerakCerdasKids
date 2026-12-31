@@ -267,7 +267,8 @@ private fun saveDrawingPng(context: Context, strokes: List<DrawingStroke>) {
         if (Build.VERSION.SDK_INT < 29) {
             val directory = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
             val file = File(directory, "GerakCerdas-${System.currentTimeMillis()}.png")
-            file.outputStream().use { renderDrawing(strokes).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val bitmap = renderDrawing(strokes)
+            try { file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } } finally { bitmap.recycle() }
             Toast.makeText(context, "Gambar tersimpan: ${file.absolutePath}", Toast.LENGTH_LONG).show()
             return
         }
@@ -278,7 +279,8 @@ private fun saveDrawingPng(context: Context, strokes: List<DrawingStroke>) {
         }
         val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         if (uri != null) {
-            context.contentResolver.openOutputStream(uri)?.use { renderDrawing(strokes).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val bitmap = renderDrawing(strokes)
+            try { context.contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } } finally { bitmap.recycle() }
             Toast.makeText(context, "Gambar tersimpan di Pictures/GerakCerdasKids", Toast.LENGTH_LONG).show()
         } else Toast.makeText(context, "Gagal menyimpan gambar", Toast.LENGTH_LONG).show()
     } catch (e: Exception) { Toast.makeText(context, "Gagal: ${e.localizedMessage}", Toast.LENGTH_LONG).show() }
