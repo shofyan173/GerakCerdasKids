@@ -212,6 +212,7 @@ private fun CameraPoseView(
 private class PoseMotionTracker(private val emit: (String) -> Unit) {
     private val last = AtomicLong(0)
     private var baselineHeadY: Float? = null
+    private var raiseLatched = false
     @Volatile var currentMotion: String = "BELUM ADA GERAKAN"
         private set
     fun process(pose: Pose, imageWidth: Int) {
@@ -237,6 +238,7 @@ private class PoseMotionTracker(private val emit: (String) -> Unit) {
             }
         } ?: run {
             currentMotion = "SIAP"
+            raiseLatched = false
             return
         }
         currentMotion = when (command) {
@@ -248,8 +250,15 @@ private class PoseMotionTracker(private val emit: (String) -> Unit) {
             else -> command
         }
         val now = System.currentTimeMillis()
-        if (now - last.get() > 650 && last.getAndSet(now) < now) {
-            emit(command)
+        if (command == "RAISE") {
+            if (!raiseLatched) {
+                raiseLatched = true
+                last.set(now)
+                emit(command)
+            }
+        } else {
+            raiseLatched = false
+            if (now - last.get() > 650 && last.getAndSet(now) < now) emit(command)
         }
     }
 }
