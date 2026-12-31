@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import id.gerakcerdas.shared.GameCatalog
 import id.gerakcerdas.shared.GameDefinition
 import java.net.ServerSocket
+import java.io.File
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Locale
@@ -263,6 +264,13 @@ private fun renderDrawing(strokes: List<DrawingStroke>): Bitmap {
 
 private fun saveDrawingPng(context: Context, strokes: List<DrawingStroke>) {
     try {
+        if (Build.VERSION.SDK_INT < 29) {
+            val directory = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
+            val file = File(directory, "GerakCerdas-${System.currentTimeMillis()}.png")
+            file.outputStream().use { renderDrawing(strokes).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Toast.makeText(context, "Gambar tersimpan: ${file.absolutePath}", Toast.LENGTH_LONG).show()
+            return
+        }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "GerakCerdas-${System.currentTimeMillis()}.png")
             put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
@@ -285,8 +293,17 @@ private fun saveDrawingPdf(context: Context, strokes: List<DrawingStroke>) {
         val bitmap = renderDrawing(strokes)
         page.canvas.drawBitmap(bitmap, 0f, 0f, null)
         document.finishPage(page)
+        val pdfName = "GerakCerdas-${System.currentTimeMillis()}.pdf"
+        if (Build.VERSION.SDK_INT < 29) {
+            val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
+            val file = File(directory, pdfName)
+            file.outputStream().use { document.writeTo(it) }
+            Toast.makeText(context, "PDF tersimpan: ${file.absolutePath}", Toast.LENGTH_LONG).show()
+            bitmap.recycle()
+            return
+        }
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "GerakCerdas-${System.currentTimeMillis()}.pdf")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, pdfName)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
             if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/GerakCerdasKids")
         }
