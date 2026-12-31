@@ -162,6 +162,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         tts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "game-${game.id}-round-${roundIndex}")
     }
     var actionProgress by remember(game.id) { mutableIntStateOf(0) }
+    var completed by remember(game.id) { mutableStateOf(false) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
     var cameraCursor by remember(game.id) { mutableStateOf(Offset(800f, 450f)) }
@@ -173,15 +174,21 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     val round = remember(game.id, roundIndex) { gameRound(game.id, roundIndex) }
     val expectedAction = expectedMovementAction(game.id, actionProgress)
     LaunchedEffect(game.id, motionSequence) {
-        if (motionSequence > 0 && isMovement) {
+        if (!completed && motionSequence > 0 && isMovement) {
             if (command == expectedAction) {
                 MainActivity.addScore(context, 3)
-                actionProgress++
-                feedback = "Gerakan benar! Misi ${actionProgress}/10"
+                if (actionProgress >= 9) {
+                    actionProgress = 10
+                    completed = true
+                    feedback = "Hebat! Semua 10 misi gerak selesai."
+                } else {
+                    actionProgress++
+                    feedback = "Gerakan benar! Misi ${actionProgress}/10"
+                }
             } else if (command in setOf("LEFT", "RIGHT", "JUMP", "DUCK", "RAISE")) {
                 feedback = "Coba: ${movementLabel(expectedAction)}"
             }
-        } else if (motionSequence > 0 && isColoring) {
+        } else if (!completed && motionSequence > 0 && isColoring) {
             when (command) {
                 "LEFT" -> cameraCursor = cameraCursor.copy(x = (cameraCursor.x - 55f).coerceAtLeast(0f))
                 "RIGHT" -> cameraCursor = cameraCursor.copy(x = (cameraCursor.x + 55f).coerceAtMost(1600f))
@@ -202,6 +209,18 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         }
     }
 
+    if (completed) {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF101B35)).padding(30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("HEBAT! MISI SELESAI", color = Color(0xFFFFD166), style = MaterialTheme.typography.headlineLarge)
+            Text(game.title, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Skor terkumpul: ${MainActivity.score}", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Button(onClick = onBack) { Text("Kembali ke daftar permainan") }
+        }
+    } else {
     Column(
         Modifier.fillMaxSize().background(Color(0xFF101B35)).padding(30.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -301,17 +320,23 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
                 sequence = motionSequence,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 onResult = { correct ->
-                    if (correct) {
+                    if (correct && !completed) {
                         MainActivity.addScore(context, 5)
                         feedback = "Benar! Jawaban dipilih dengan gerakan tubuh. +5 poin"
-                        roundIndex++
-                    } else {
+                        if (roundIndex >= 4) {
+                            roundIndex = 5
+                            completed = true
+                        } else {
+                            roundIndex++
+                        }
+                    } else if (!correct) {
                         feedback = "Belum tepat. Geser ke pilihan lain lalu lompat."
                     }
                 }
             )
         }
         Button(onClick = onBack) { Text("Kembali ke daftar permainan") }
+    }
     }
 }
 
