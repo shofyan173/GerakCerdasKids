@@ -3,6 +3,8 @@ package id.gerakcerdas.controller
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,7 +58,7 @@ private fun ControllerHome() {
             Button(onClick = {
                 Thread {
                     val ok = client.connect(ip.trim())
-                    android.os.Handler(mainLooper).post {
+                    Handler(Looper.getMainLooper()).post {
                         connected = ok
                         status = if (ok) "Terhubung ke TV." else "Gagal terhubung. Periksa IP dan Wi-Fi."
                     }
