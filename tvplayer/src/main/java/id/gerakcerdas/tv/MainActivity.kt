@@ -148,6 +148,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     DisposableEffect(tts) { onDispose { tts.shutdown() } }
     val command = MainActivity.motionCommand
     val motionSequence = MainActivity.motionSequence
+    var lastProcessedSequence by remember(game.id) { mutableIntStateOf(motionSequence) }
     val globalScore = MainActivity.score
     var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
     LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
@@ -175,6 +176,8 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     val round = remember(game.id, roundIndex) { gameRound(game.id, roundIndex) }
     val expectedAction = expectedMovementAction(game.id, actionProgress)
     LaunchedEffect(game.id, motionSequence) {
+        if (motionSequence <= lastProcessedSequence) return@LaunchedEffect
+        lastProcessedSequence = motionSequence
         if (!completed && motionSequence > 0 && isMovement) {
             if (command == expectedAction) {
                 MainActivity.addScore(context, 3)
@@ -417,8 +420,11 @@ private fun MotionChoiceArena(
     modifier: Modifier = Modifier,
     onResult: (Boolean) -> Unit
 ) {
-    var lane by remember(game.id) { mutableIntStateOf(1) }
+    var lane by remember(game.id, round.question) { mutableIntStateOf(1) }
+    var lastHandledSequence by remember(game.id, round.question) { mutableIntStateOf(sequence) }
     LaunchedEffect(sequence) {
+        if (sequence <= lastHandledSequence) return@LaunchedEffect
+        lastHandledSequence = sequence
         when (command) {
             "LEFT" -> lane = (lane - 1).coerceAtLeast(0)
             "RIGHT" -> lane = (lane + 1).coerceAtMost(round.options.lastIndex)
