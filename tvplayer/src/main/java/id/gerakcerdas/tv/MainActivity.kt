@@ -153,6 +153,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
     LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
+    var completed by remember(game.id) { mutableStateOf(false) }
     LaunchedEffect(game.id, roundIndex) {
         if (completed) return@LaunchedEffect
         tts.language = Locale("id", "ID")
@@ -164,7 +165,6 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         tts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "game-${game.id}-round-${roundIndex}")
     }
     var actionProgress by remember(game.id) { mutableIntStateOf(0) }
-    var completed by remember(game.id) { mutableStateOf(false) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
     var cameraCursor by remember(game.id) { mutableStateOf(Offset(800f, 450f)) }
