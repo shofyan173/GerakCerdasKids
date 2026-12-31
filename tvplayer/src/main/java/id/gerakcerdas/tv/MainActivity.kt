@@ -146,6 +146,12 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     val context = LocalContext.current
     val tts = remember { TextToSpeech(context, null) }
     DisposableEffect(tts) { onDispose { tts.shutdown() } }
+    val command = MainActivity.motionCommand
+    val motionSequence = MainActivity.motionSequence
+    val globalScore = MainActivity.score
+    var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
+    LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
+    var roundIndex by remember(game.id) { mutableIntStateOf(0) }
     LaunchedEffect(game.id, roundIndex) {
         tts.language = Locale("id", "ID")
         val spokenText = if (game.category == "Gerak" || game.category == "Mewarnai" || game.id == 30) {
@@ -155,12 +161,6 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         }
         tts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "game-${game.id}-round-${roundIndex}")
     }
-    val command = MainActivity.motionCommand
-    val motionSequence = MainActivity.motionSequence
-    val globalScore = MainActivity.score
-    var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
-    LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
-    var roundIndex by remember(game.id) { mutableIntStateOf(0) }
     var actionProgress by remember(game.id) { mutableIntStateOf(0) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
