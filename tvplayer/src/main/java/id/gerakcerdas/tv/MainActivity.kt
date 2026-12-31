@@ -144,8 +144,18 @@ private fun TvHome(server: MotionServer) {
 @Composable
 private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: () -> Unit) {
     val context = LocalContext.current
-    val tts = remember { TextToSpeech(context, null) }
-    DisposableEffect(tts) { onDispose { tts.shutdown() } }
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember {
+        TextToSpeech(context) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+        }
+    }
     val command = MainActivity.motionCommand
     val motionSequence = MainActivity.motionSequence
     var lastProcessedSequence by remember(game.id) { mutableIntStateOf(motionSequence) }
@@ -154,15 +164,23 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
     var completed by remember(game.id) { mutableStateOf(false) }
-    LaunchedEffect(game.id, roundIndex) {
-        if (completed) return@LaunchedEffect
-        tts.language = Locale("id", "ID")
+    LaunchedEffect(game.id, roundIndex, ttsReady, completed) {
+        if (!ttsReady || completed) return@LaunchedEffect
+        val languageResult = tts.setLanguage(Locale("id", "ID"))
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            feedback = "Paket suara Bahasa Indonesia belum tersedia di perangkat TV."
+            return@LaunchedEffect
+        }
         val spokenText = if (game.category == "Gerak" || game.category == "Mewarnai" || game.id == 30) {
             game.instruction
         } else {
             "${game.instruction}. ${gameRound(game.id, roundIndex).question}"
         }
         tts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "game-${game.id}-round-${roundIndex}")
+    }
+    LaunchedEffect(completed) {
+        if (completed) tts.stop()
     }
     var actionProgress by remember(game.id) { mutableIntStateOf(0) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
