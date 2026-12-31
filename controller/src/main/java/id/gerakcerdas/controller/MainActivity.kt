@@ -162,12 +162,12 @@ private fun CameraPoseView(
                                     onStatus("Tubuh terdeteksi. Ikuti gerakan di layar TV.")
                                 } else {
                                     posePoints = emptyList()
-                                    posePoints = emptyList()
-                                onPoseUpdate(false, null, emptyList())
+                                    onPoseUpdate(false, null, emptyList())
                                 }
                             }
                             .addOnFailureListener {
-                                onPoseUpdate(false, null)
+                                posePoints = emptyList()
+                                onPoseUpdate(false, null, emptyList())
                                 onStatus("Deteksi pose belum berhasil. Atur posisi kamera.")
                             }
                             .addOnCompleteListener { proxy.close() }
