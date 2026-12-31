@@ -48,13 +48,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var server: MotionServer
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        server = MotionServer { command -> runOnUiThread { motionCommand = command; if (command == "JUMP" || command == "RAISE") addScore(this@MainActivity, 1) } }
+        server = MotionServer { command -> runOnUiThread { motionCommand = command; motionSequence++; if (command == "JUMP" || command == "RAISE") addScore(this@MainActivity, 1) } }
         server.start()
         score = getSharedPreferences("gerakcerdas_progress", MODE_PRIVATE).getInt("score", 0)
         setContent { MaterialTheme { TvHome(server) } }
     }
     companion object {
         var motionCommand by mutableStateOf("Menunggu gerakan")
+        var motionSequence by mutableIntStateOf(0)
         var score by mutableIntStateOf(0)
         fun addScore(context: Context, points: Int) {
             score += points
@@ -147,6 +148,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     DisposableEffect(tts) { onDispose { tts.shutdown() } }
     LaunchedEffect(game.id) { tts.language = Locale("id", "ID"); tts.speak(game.instruction, TextToSpeech.QUEUE_FLUSH, null, "game-instruction") }
     val command = MainActivity.motionCommand
+    val motionSequence = MainActivity.motionSequence
     val globalScore = MainActivity.score
     var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
     LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
@@ -212,6 +214,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
                 game = game,
                 round = round,
                 command = command,
+                sequence = motionSequence,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 onResult = { correct ->
                     if (correct) {
@@ -233,19 +236,16 @@ private fun MotionChoiceArena(
     game: GameDefinition,
     round: GameRound,
     command: String,
+    sequence: Int,
     modifier: Modifier = Modifier,
     onResult: (Boolean) -> Unit
 ) {
     var lane by remember(game.id) { mutableIntStateOf(1) }
-    var lastHandled by remember(game.id) { mutableStateOf("") }
-    LaunchedEffect(command) {
-        if (command != lastHandled) {
-            lastHandled = command
-            when (command) {
-                "LEFT" -> lane = (lane - 1).coerceAtLeast(0)
-                "RIGHT" -> lane = (lane + 1).coerceAtMost(round.options.lastIndex)
-                "JUMP", "RAISE" -> onResult(lane == round.correctIndex)
-            }
+    LaunchedEffect(sequence) {
+        when (command) {
+            "LEFT" -> lane = (lane - 1).coerceAtLeast(0)
+            "RIGHT" -> lane = (lane + 1).coerceAtMost(round.options.lastIndex)
+            "JUMP", "RAISE" -> onResult(lane == round.correctIndex)
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
