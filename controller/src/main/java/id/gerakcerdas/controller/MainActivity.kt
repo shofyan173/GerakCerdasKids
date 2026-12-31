@@ -53,7 +53,6 @@ private fun ControllerHome() {
     var status by remember { mutableStateOf("Masukkan alamat IP Android TV.") }
     var poseDetected by remember { mutableStateOf(false) }
     var detectedMotion by remember { mutableStateOf("BELUM ADA GERAKAN") }
-    var posePoints by remember { mutableStateOf(emptyList<Offset>()) }
     var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val client = remember { MotionSocket() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
@@ -90,7 +89,6 @@ private fun ControllerHome() {
                 onPoseUpdate = { visible, motion, points ->
                     poseDetected = visible
                     if (motion != null) detectedMotion = motion
-                    posePoints = points
                 }
             )
         } else {
@@ -123,6 +121,7 @@ private fun CameraPoseView(
     var wideSupported by remember { mutableStateOf(false) }
     var wideMode by remember { mutableStateOf(true) }
     var wideMinRatio by remember { mutableFloatStateOf(1f) }
+    var posePoints by remember { mutableStateOf(emptyList<Offset>()) }
 
     DisposableEffect(detector, executor) {
         onDispose {
@@ -158,10 +157,13 @@ private fun CameraPoseView(
                                             (it.position.y / media.height.toFloat()).coerceIn(0f, 1f)
                                         )
                                     }
+                                    posePoints = points
                                     onPoseUpdate(true, tracker.currentMotion, points)
                                     onStatus("Tubuh terdeteksi. Ikuti gerakan di layar TV.")
                                 } else {
-                                    onPoseUpdate(false, null, emptyList())
+                                    posePoints = emptyList()
+                                    posePoints = emptyList()
+                                onPoseUpdate(false, null, emptyList())
                                 }
                             }
                             .addOnFailureListener {
