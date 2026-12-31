@@ -146,7 +146,15 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     val context = LocalContext.current
     val tts = remember { TextToSpeech(context, null) }
     DisposableEffect(tts) { onDispose { tts.shutdown() } }
-    LaunchedEffect(game.id) { tts.language = Locale("id", "ID"); tts.speak(game.instruction, TextToSpeech.QUEUE_FLUSH, null, "game-instruction") }
+    LaunchedEffect(game.id, roundIndex) {
+        tts.language = Locale("id", "ID")
+        val spokenText = if (game.category == "Gerak" || game.category == "Mewarnai" || game.id == 30) {
+            game.instruction
+        } else {
+            "${game.instruction}. ${gameRound(game.id, roundIndex).question}"
+        }
+        tts.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "game-${game.id}-round-${roundIndex}")
+    }
     val command = MainActivity.motionCommand
     val motionSequence = MainActivity.motionSequence
     val globalScore = MainActivity.score
