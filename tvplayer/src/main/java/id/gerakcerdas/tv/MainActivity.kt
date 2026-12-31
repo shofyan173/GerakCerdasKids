@@ -217,7 +217,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
                 listOf(Color(0xFFE85D75), Color(0xFFFFD166), Color(0xFF06D6A0), Color(0xFF4D96FF), Color.White, Color.Black).forEach { color ->
                     Button(onClick = { selectedColor = color }, colors = ButtonDefaults.buttonColors(containerColor = color), contentPadding = PaddingValues(4.dp), modifier = Modifier.size(42.dp)) { }
                 }
-                OutlinedButton(onClick = { drawingStrokes.clear(); activeStroke = null }) { Text("Hapus") }
+                OutlinedButton(onClick = { drawingStrokes.clear(); activeStroke = null; cameraPenDown = false; cameraCursor = Offset(800f, 450f) }) { Text("Hapus") }
                 Button(onClick = { saveDrawingPng(context, drawingStrokes) }) { Text("Simpan PNG") }
                 Button(onClick = { saveDrawingPdf(context, drawingStrokes) }) { Text("Simpan PDF") }
             }
