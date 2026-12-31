@@ -3,6 +3,8 @@ package id.gerakcerdas.tv
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.content.Context
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,24 +30,31 @@ import id.gerakcerdas.shared.GameDefinition
 import java.net.ServerSocket
 import java.net.InetAddress
 import java.net.NetworkInterface
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private lateinit var server: MotionServer
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        server = MotionServer { command -> runOnUiThread { motionCommand = command; score += if (command == "JUMP" || command == "RAISE") 1 else 0 } }
+        server = MotionServer { command -> runOnUiThread { motionCommand = command; if (command == "JUMP" || command == "RAISE") addScore(this@MainActivity, 1) } }
         server.start()
-        setContent { MaterialTheme { TvHome(server) } }
+        score = getSharedPreferences("gerakcerdas_progress", MODE_PRIVATE).getInt("score", 0)\n        setContent { MaterialTheme { TvHome(server) } }
     }
     companion object {
         var motionCommand by mutableStateOf("Menunggu gerakan")
         var score by mutableIntStateOf(0)
-    }
+        fun addScore(context: Context, points: Int) {\n            score += points\n            context.getSharedPreferences("gerakcerdas_progress", Context.MODE_PRIVATE).edit().putInt("score", score).apply()\n        }\n    }
     override fun onDestroy() { server.stop(); super.onDestroy() }
 }
 
 @Composable
 private fun TvHome(server: MotionServer) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("gerakcerdas_parent", Context.MODE_PRIVATE) }
+    var childName by remember { mutableStateOf(prefs.getString("child_name", "Anak") ?: "Anak") }
+    var ageGroup by remember { mutableStateOf(prefs.getString("age_group", "4–6 tahun") ?: "4–6 tahun") }
+    var sessionMinutes by remember { mutableFloatStateOf(prefs.getInt("session_minutes", 30).toFloat()) }
+    var showParent by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<GameDefinition?>(null) }
     var category by remember { mutableStateOf("Semua") }
     val categories = listOf("Semua") + GameCatalog.categories
@@ -53,7 +63,9 @@ private fun TvHome(server: MotionServer) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("GERAKCERDAS KIDS", color = Color.White, style = MaterialTheme.typography.headlineLarge)
                 Text("Belajar sambil bergerak!", color = Color(0xFFB9D6FF), style = MaterialTheme.typography.titleMedium)
+                Text("Profil: $childName ($ageGroup)", color = Color(0xFFFFD166))
                 Text("IP TV: ${server.localIp()}  •  Port 47831", color = Color.White)
+                OutlinedButton(onClick = { showParent = true }) { Text("Pengaturan Orang Tua") }
                 Text("Hubungkan HP ke Wi-Fi yang sama, lalu masukkan IP TV di aplikasi Controller.", color = Color.LightGray)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     categories.forEach { item ->
@@ -79,10 +91,40 @@ private fun TvHome(server: MotionServer) {
     } else {
         GamePlayScreen(selected!!, onBack = { selected = null })
     }
+    if (showParent) {
+        AlertDialog(
+            onDismissRequest = { showParent = false },
+            title = { Text("Pengaturan Orang Tua") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(childName, { childName = it }, label = { Text("Nama anak") }, singleLine = true)
+                    Text("Kelompok usia: $ageGroup")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("3–4 tahun", "4–6 tahun", "7–9 tahun").forEach { age ->
+                            FilterChip(selected = ageGroup == age, onClick = { ageGroup = age }, label = { Text(age) })
+                        }
+                    }
+                    Text("Batas sesi: ${sessionMinutes.toInt()} menit")
+                    Slider(value = sessionMinutes, onValueChange = { sessionMinutes = it }, valueRange = 15f..90f, steps = 4)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    prefs.edit().putString("child_name", childName).putString("age_group", ageGroup).putInt("session_minutes", sessionMinutes.toInt()).apply()
+                    showParent = false
+                }) { Text("Simpan") }
+            },
+            dismissButton = { TextButton(onClick = { showParent = false }) { Text("Batal") } }
+        )
+    }
 }
 
 @Composable
 private fun GamePlayScreen(game: GameDefinition, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val tts = remember { TextToSpeech(context, null) }
+    DisposableEffect(tts) { onDispose { tts.shutdown() } }
+    LaunchedEffect(game.id) { tts.language = Locale("id", "ID"); tts.speak(game.instruction, TextToSpeech.QUEUE_FLUSH, null, "game-instruction") }
     val command = MainActivity.motionCommand
     val globalScore = MainActivity.score
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
@@ -148,7 +190,7 @@ private fun GamePlayScreen(game: GameDefinition, onBack: () -> Unit) {
                     Button(
                         onClick = {
                             if (index == round.correctIndex) {
-                                MainActivity.score += 5
+                                MainActivity.addScore(context, 5)
                                 feedback = "Benar! Hebat sekali. +5 poin"
                             } else {
                                 feedback = "Coba lagi. Perhatikan pertanyaannya."
