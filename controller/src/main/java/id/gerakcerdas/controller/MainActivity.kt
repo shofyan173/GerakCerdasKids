@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicLong
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent { MaterialTheme { ControllerHome() } }
     }
 }
@@ -46,6 +48,8 @@ private fun ControllerHome() {
     var ip by remember { mutableStateOf("") }
     var connected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Masukkan alamat IP Android TV.") }
+    var poseDetected by remember { mutableStateOf(false) }
+    var detectedMotion by remember { mutableStateOf("BELUM ADA GERAKAN") }
     var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val client = remember { MotionSocket() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permission = it }
@@ -67,11 +71,22 @@ private fun ControllerHome() {
             OutlinedButton(onClick = { client.close(); connected = false; status = "Koneksi diputus." }) { Text("Putus") }
         }
         Text(status, style = MaterialTheme.typography.bodyMedium)
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (poseDetected) "● TUBUH TERDETEKSI" else "○ MENDETEKSI TUBUH", color = if (poseDetected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+                Text("GERAKAN: $detectedMotion", style = MaterialTheme.typography.titleMedium)
+                Text(if (connected) "Perintah gerakan dikirim ke TV" else "Hubungkan ke TV untuk mengirim gerakan", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (permission) {
             CameraPoseView(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 onMotion = { if (connected) client.send(it) },
-                onStatus = { status = it }
+                onStatus = { status = it },
+                onPoseUpdate = { visible, motion ->
+                    poseDetected = visible
+                    if (motion != null) detectedMotion = motion
+                }
             )
         } else {
             Card(shape = RoundedCornerShape(16.dp)) {
@@ -89,7 +104,8 @@ private fun ControllerHome() {
 private fun CameraPoseView(
     modifier: Modifier,
     onMotion: (String) -> Unit,
-    onStatus: (String) -> Unit
+    onStatus: (String) -> Unit,
+    onPoseUpdate: (Boolean, String?) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -119,10 +135,16 @@ private fun CameraPoseView(
                             .addOnSuccessListener { pose ->
                                 if (pose.allPoseLandmarks.isNotEmpty()) {
                                     tracker.process(pose, media.width)
+                                    onPoseUpdate(true, tracker.currentMotion)
                                     onStatus("Tubuh terdeteksi. Ikuti gerakan di layar TV.")
+                                } else {
+                                    onPoseUpdate(false, null)
                                 }
                             }
-                            .addOnFailureListener { onStatus("Deteksi pose belum berhasil. Atur posisi kamera.") }
+                            .addOnFailureListener {
+                                onPoseUpdate(false, null)
+                                onStatus("Deteksi pose belum berhasil. Atur posisi kamera.")
+                            }
                             .addOnCompleteListener { proxy.close() }
                     }
                     provider.unbindAll()
@@ -139,6 +161,8 @@ private fun CameraPoseView(
 private class PoseMotionTracker(private val emit: (String) -> Unit) {
     private val last = AtomicLong(0)
     private var baselineHeadY: Float? = null
+    @Volatile var currentMotion: String = "BELUM ADA GERAKAN"
+        private set
     fun process(pose: Pose, imageWidth: Int) {
         val nose = pose.getPoseLandmark(PoseLandmark.NOSE)?.position
         val leftShoulder = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER)?.position
@@ -160,7 +184,18 @@ private class PoseMotionTracker(private val emit: (String) -> Unit) {
                     else -> null
                 }
             }
-        } ?: return
+        } ?: run {
+            currentMotion = "SIAP"
+            return
+        }
+        currentMotion = when (command) {
+            "JUMP" -> "LOMPAT"
+            "LEFT" -> "GESER KIRI"
+            "RIGHT" -> "GESER KANAN"
+            "DUCK" -> "JONGKOK"
+            "RAISE" -> "ANGKAT TANGAN"
+            else -> command
+        }
         val now = System.currentTimeMillis()
         if (now - last.get() > 650 && last.getAndSet(now) < now) {
             emit(command)
