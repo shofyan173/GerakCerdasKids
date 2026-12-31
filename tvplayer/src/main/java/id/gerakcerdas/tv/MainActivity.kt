@@ -169,7 +169,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         val languageResult = tts.setLanguage(Locale("id", "ID"))
         if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
             languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-            feedback = "Paket suara Bahasa Indonesia belum tersedia di perangkat TV."
+            tts.stop()
             return@LaunchedEffect
         }
         val spokenText = if (game.category == "Gerak" || game.category == "Mewarnai" || game.id == 30) {
