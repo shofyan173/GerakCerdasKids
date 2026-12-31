@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var server: MotionServer
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        server = MotionServer { command -> runOnUiThread { motionCommand = command; motionSequence++; if (command == "JUMP" || command == "RAISE") addScore(this@MainActivity, 1) } }
+        server = MotionServer { command -> runOnUiThread { motionCommand = command; motionSequence++ } }
         server.start()
         score = getSharedPreferences("gerakcerdas_progress", MODE_PRIVATE).getInt("score", 0)
         setContent { MaterialTheme { TvHome(server) } }
@@ -153,6 +153,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     var remainingSeconds by remember(game.id) { mutableIntStateOf(sessionMinutes * 60) }
     LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
+    var actionProgress by remember(game.id) { mutableIntStateOf(0) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
     val drawingStrokes = remember { androidx.compose.runtime.mutableStateListOf<DrawingStroke>() }
@@ -160,6 +161,18 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     val isMovement = game.category == "Gerak"
     val isColoring = game.category == "Mewarnai" || game.id == 30
     val round = remember(game.id, roundIndex) { gameRound(game.id, roundIndex) }
+    val expectedAction = expectedMovementAction(game.id, actionProgress)
+    LaunchedEffect(game.id, motionSequence) {
+        if (isMovement && motionSequence > 0) {
+            if (command == expectedAction) {
+                MainActivity.addScore(context, 3)
+                actionProgress++
+                feedback = "Gerakan benar! Misi ${actionProgress}/10"
+            } else if (command in setOf("LEFT", "RIGHT", "JUMP", "DUCK", "RAISE")) {
+                feedback = "Coba: ${movementLabel(expectedAction)}"
+            }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().background(Color(0xFF101B35)).padding(30.dp),
@@ -175,7 +188,9 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         }
         if (isMovement) {
             Text(game.instruction, color = Color.White, style = MaterialTheme.typography.headlineMedium)
-            MovementArena(game.title, command, Modifier.weight(1f).fillMaxWidth())
+            Text("MISI: ${movementLabel(expectedAction)}  •  PROGRES: ${actionProgress}/10", color = Color(0xFFFFD166), style = MaterialTheme.typography.titleLarge)
+            Text(feedback, color = Color(0xFFB9D6FF), style = MaterialTheme.typography.bodyLarge)
+            MovementArena(game.title, command, Modifier.weight(1f).fillMaxWidth(), movementLabel(expectedAction))
         } else if (isColoring) {
             Text("Pilih warna, lalu gambar pada bidang putih.", color = Color.White)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
