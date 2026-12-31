@@ -4,6 +4,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.content.Context
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.pdf.PdfDocument
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -138,7 +148,8 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
-    val drawingPoints = remember { androidx.compose.runtime.mutableStateListOf<Offset>() }
+    val drawingStrokes = remember { androidx.compose.runtime.mutableStateListOf<DrawingStroke>() }
+    var activeStroke by remember { mutableStateOf<DrawingStroke?>(null) }
     val isMovement = game.category == "Gerak"
     val isColoring = game.category == "Mewarnai" || game.id == 30
     val round = remember(game.id, roundIndex) { gameRound(game.id, roundIndex) }
@@ -177,22 +188,30 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
                 listOf(Color(0xFFE85D75), Color(0xFFFFD166), Color(0xFF06D6A0), Color(0xFF4D96FF), Color.White, Color.Black).forEach { color ->
                     Button(onClick = { selectedColor = color }, colors = ButtonDefaults.buttonColors(containerColor = color), contentPadding = PaddingValues(4.dp), modifier = Modifier.size(42.dp)) { }
                 }
-                OutlinedButton(onClick = { drawingPoints.clear() }) { Text("Hapus") }
+                OutlinedButton(onClick = { drawingStrokes.clear(); activeStroke = null }) { Text("Hapus") }
+                Button(onClick = { saveDrawingPng(context, drawingStrokes) }) { Text("Simpan PNG") }
+                Button(onClick = { saveDrawingPdf(context, drawingStrokes) }) { Text("Simpan PDF") }
             }
             Canvas(
                 Modifier.weight(1f).fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
                     .pointerInput(selectedColor) {
                         detectDragGestures(
-                            onDragStart = { drawingPoints.add(it) },
-                            onDrag = { change, _ -> drawingPoints.add(change.position) }
+                            onDragStart = { point ->
+                                val stroke = DrawingStroke(androidx.compose.runtime.mutableStateListOf(point), selectedColor)
+                                drawingStrokes.add(stroke)
+                                activeStroke = stroke
+                            },
+                            onDrag = { change, _ -> activeStroke?.points?.add(change.position) }
                         )
                     }
             ) {
-                drawingPoints.zipWithNext().forEach { (a, b) ->
-                    drawLine(selectedColor, a, b, strokeWidth = 18f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawingStrokes.forEach { stroke ->
+                    stroke.points.zipWithNext().forEach { (a, b) ->
+                        drawLine(stroke.color, a, b, strokeWidth = 18f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    }
                 }
             }
-            Text("Gambar dapat dihapus dan dibuat ulang.", color = Color.LightGray)
+            Text("Gambar disimpan ke Pictures/GerakCerdasKids dan PDF ke Documents/GerakCerdasKids.", color = Color.LightGray)
         } else {
             Text(round.question, color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text(feedback, color = Color(0xFFFFD166), style = MaterialTheme.typography.titleMedium)
@@ -215,6 +234,70 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         }
         Button(onClick = onBack) { Text("Kembali ke daftar permainan") }
     }
+}
+
+private data class DrawingStroke(val points: androidx.compose.runtime.snapshots.SnapshotStateList<Offset>, val color: Color)
+
+private fun renderDrawing(strokes: List<DrawingStroke>): Bitmap {
+    val bitmap = Bitmap.createBitmap(1600, 900, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(android.graphics.Color.WHITE)
+    strokes.forEach { stroke ->
+        if (stroke.points.size >= 2) {
+            val path = Path()
+            stroke.points.forEachIndexed { index, point ->
+                if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+            }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = stroke.color.toArgb()
+                style = Paint.Style.STROKE
+                strokeWidth = 18f
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            canvas.drawPath(path, paint)
+        }
+    }
+    return bitmap
+}
+
+private fun saveDrawingPng(context: Context, strokes: List<DrawingStroke>) {
+    try {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "GerakCerdas-${System.currentTimeMillis()}.png")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/GerakCerdasKids")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri != null) {
+            context.contentResolver.openOutputStream(uri)?.use { renderDrawing(strokes).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Toast.makeText(context, "Gambar tersimpan di Pictures/GerakCerdasKids", Toast.LENGTH_LONG).show()
+        } else Toast.makeText(context, "Gagal menyimpan gambar", Toast.LENGTH_LONG).show()
+    } catch (e: Exception) { Toast.makeText(context, "Gagal: ${e.localizedMessage}", Toast.LENGTH_LONG).show() }
+}
+
+private fun saveDrawingPdf(context: Context, strokes: List<DrawingStroke>) {
+    val document = PdfDocument()
+    try {
+        val pageInfo = PdfDocument.PageInfo.Builder(1600, 900, 1).create()
+        val page = document.startPage(pageInfo)
+        page.canvas.drawColor(android.graphics.Color.WHITE)
+        val bitmap = renderDrawing(strokes)
+        page.canvas.drawBitmap(bitmap, 0f, 0f, null)
+        document.finishPage(page)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "GerakCerdas-${System.currentTimeMillis()}.pdf")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/GerakCerdasKids")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Files.getContentUri("external"), values)
+        if (uri != null) {
+            context.contentResolver.openOutputStream(uri)?.use { document.writeTo(it) }
+            Toast.makeText(context, "PDF tersimpan di Documents/GerakCerdasKids", Toast.LENGTH_LONG).show()
+        } else Toast.makeText(context, "Gagal menyimpan PDF", Toast.LENGTH_LONG).show()
+        bitmap.recycle()
+    } catch (e: Exception) { Toast.makeText(context, "Gagal membuat PDF: ${e.localizedMessage}", Toast.LENGTH_LONG).show() }
+    finally { document.close() }
 }
 
 private data class GameRound(val question: String, val options: List<String>, val correctIndex: Int)
