@@ -237,6 +237,42 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
                         )
                     }
             ) {
+                val ink = Color(0xFF263238)
+                when (game.id) {
+                    21 -> {
+                        drawCircle(ink, size.minDimension * 0.19f, Offset(size.width * 0.5f, size.height * 0.42f), style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+                        drawCircle(ink, size.minDimension * 0.075f, Offset(size.width * 0.36f, size.height * 0.22f), style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+                        drawCircle(ink, size.minDimension * 0.075f, Offset(size.width * 0.64f, size.height * 0.22f), style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+                        drawCircle(ink, 7f, Offset(size.width * 0.44f, size.height * 0.40f))
+                        drawCircle(ink, 7f, Offset(size.width * 0.56f, size.height * 0.40f))
+                        drawLine(ink, Offset(size.width * 0.46f, size.height * 0.51f), Offset(size.width * 0.54f, size.height * 0.51f), 5f)
+                    }
+                    22 -> {
+                        drawRoundRect(ink, Offset(size.width * 0.2f, size.height * 0.42f), androidx.compose.ui.geometry.Size(size.width * 0.6f, size.height * 0.24f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(28f), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
+                        drawLine(ink, Offset(size.width * 0.34f, size.height * 0.42f), Offset(size.width * 0.46f, size.height * 0.25f), 6f)
+                        drawLine(ink, Offset(size.width * 0.46f, size.height * 0.25f), Offset(size.width * 0.67f, size.height * 0.25f), 6f)
+                        drawCircle(ink, size.minDimension * 0.07f, Offset(size.width * 0.34f, size.height * 0.68f), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
+                        drawCircle(ink, size.minDimension * 0.07f, Offset(size.width * 0.68f, size.height * 0.68f), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
+                    }
+                    23 -> {
+                        drawCircle(ink, size.minDimension * 0.2f, Offset(size.width * 0.5f, size.height * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
+                        drawLine(ink, Offset(size.width * 0.5f, size.height * 0.28f), Offset(size.width * 0.54f, size.height * 0.15f), 7f)
+                        drawOval(ink, Offset(size.width * 0.52f, size.height * 0.12f), androidx.compose.ui.geometry.Size(size.width * 0.15f, size.height * 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+                    }
+                    24 -> {
+                        drawCircle(ink, size.minDimension * 0.08f, Offset(size.width * 0.78f, size.height * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+                        drawLine(ink, Offset(size.width * 0.12f, size.height * 0.72f), Offset(size.width * 0.38f, size.height * 0.34f), 7f)
+                        drawLine(ink, Offset(size.width * 0.38f, size.height * 0.34f), Offset(size.width * 0.63f, size.height * 0.72f), 7f)
+                        drawLine(ink, Offset(size.width * 0.48f, size.height * 0.72f), Offset(size.width * 0.72f, size.height * 0.42f), 7f)
+                        drawLine(ink, Offset(size.width * 0.72f, size.height * 0.42f), Offset(size.width * 0.94f, size.height * 0.72f), 7f)
+                        drawLine(ink, Offset(size.width * 0.08f, size.height * 0.76f), Offset(size.width * 0.94f, size.height * 0.76f), 6f)
+                    }
+                    30 -> {
+                        drawCircle(ink, size.minDimension * 0.13f, Offset(size.width * 0.3f, size.height * 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
+                        drawRoundRect(ink, Offset(size.width * 0.55f, size.height * 0.2f), androidx.compose.ui.geometry.Size(size.width * 0.22f, size.height * 0.25f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
+                        drawLine(ink, Offset(size.width * 0.25f, size.height * 0.7f), Offset(size.width * 0.75f, size.height * 0.7f), 6f)
+                    }
+                }
                 drawingStrokes.forEach { stroke ->
                     stroke.points.zipWithNext().forEach { (a, b) ->
                         drawLine(stroke.color, Offset(a.x / 1600f * size.width, a.y / 900f * size.height), Offset(b.x / 1600f * size.width, b.y / 900f * size.height), strokeWidth = 18f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
