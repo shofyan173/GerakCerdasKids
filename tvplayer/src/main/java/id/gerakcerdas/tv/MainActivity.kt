@@ -723,6 +723,7 @@ private fun movementLabel(command: String): String = when (command) {
 private class MotionServer(private val onCommand: (String) -> Unit) {
     var clientConnected by mutableStateOf(false)
         private set
+    private val activeClients = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var running = false
     private var server: ServerSocket? = null
     fun start() {
@@ -733,7 +734,8 @@ private class MotionServer(private val onCommand: (String) -> Unit) {
                 server = ServerSocket(47831)
                 while (running) {
                     val client = server?.accept() ?: break
-                    Handler(Looper.getMainLooper()).post { clientConnected = true }
+                    activeClients.incrementAndGet()
+                    Handler(Looper.getMainLooper()).post { clientConnected = activeClients.get() > 0 }
                     Thread {
                         try {
                             client.getInputStream().bufferedReader().useLines { lines ->
@@ -746,7 +748,8 @@ private class MotionServer(private val onCommand: (String) -> Unit) {
                         } catch (_: Exception) {
                         } finally {
                             try { client.close() } catch (_: Exception) {}
-                            Handler(Looper.getMainLooper()).post { clientConnected = false }
+                            activeClients.updateAndGet { count -> (count - 1).coerceAtLeast(0) }
+                            Handler(Looper.getMainLooper()).post { clientConnected = activeClients.get() > 0 }
                         }
                     }.start()
                 }
@@ -755,8 +758,17 @@ private class MotionServer(private val onCommand: (String) -> Unit) {
     }
     fun stop() { running = false; try { server?.close() } catch (_: Exception) {} }
     fun localIp(): String = try {
-        NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
-            .firstOrNull { !it.isLoopbackAddress && it is InetAddress && it.hostAddress?.contains(':') == false }
+        val interfaces = NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+            .sortedBy {
+                val name = it.name.lowercase(Locale.ROOT)
+                if (name.startsWith("wlan") || name.startsWith("eth")) 0 else 1
+            }
+        interfaces.asSequence()
+            .flatMap { it.inetAddresses.toList().asSequence() }
+            .firstOrNull {
+                !it.isLoopbackAddress && it is InetAddress && it.hostAddress?.contains(':') == false
+            }
             ?.hostAddress ?: "Periksa Wi-Fi TV"
     } catch (_: Exception) { "Periksa Wi-Fi TV" }
 }
