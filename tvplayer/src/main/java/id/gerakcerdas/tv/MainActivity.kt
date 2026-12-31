@@ -156,6 +156,8 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     var actionProgress by remember(game.id) { mutableIntStateOf(0) }
     var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
     var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
+    var cameraCursor by remember(game.id) { mutableStateOf(Offset(800f, 450f)) }
+    var cameraPenDown by remember(game.id) { mutableStateOf(false) }
     val drawingStrokes = remember { androidx.compose.runtime.mutableStateListOf<DrawingStroke>() }
     var activeStroke by remember { mutableStateOf<DrawingStroke?>(null) }
     val isMovement = game.category == "Gerak"
@@ -163,7 +165,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     val round = remember(game.id, roundIndex) { gameRound(game.id, roundIndex) }
     val expectedAction = expectedMovementAction(game.id, actionProgress)
     LaunchedEffect(game.id, motionSequence) {
-        if (isMovement && motionSequence > 0) {
+        if (motionSequence > 0 && isMovement) {
             if (command == expectedAction) {
                 MainActivity.addScore(context, 3)
                 actionProgress++
@@ -171,6 +173,24 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
             } else if (command in setOf("LEFT", "RIGHT", "JUMP", "DUCK", "RAISE")) {
                 feedback = "Coba: ${movementLabel(expectedAction)}"
             }
+        } else if (motionSequence > 0 && isColoring) {
+            when (command) {
+                "LEFT" -> cameraCursor = cameraCursor.copy(x = (cameraCursor.x - 55f).coerceAtLeast(0f))
+                "RIGHT" -> cameraCursor = cameraCursor.copy(x = (cameraCursor.x + 55f).coerceAtMost(1600f))
+                "JUMP" -> cameraCursor = cameraCursor.copy(y = (cameraCursor.y - 55f).coerceAtLeast(0f))
+                "DUCK" -> cameraCursor = cameraCursor.copy(y = (cameraCursor.y + 55f).coerceAtMost(900f))
+                "RAISE" -> {
+                    cameraPenDown = !cameraPenDown
+                    if (cameraPenDown) {
+                        val stroke = DrawingStroke(androidx.compose.runtime.mutableStateListOf(cameraCursor), selectedColor)
+                        drawingStrokes.add(stroke)
+                        activeStroke = stroke
+                    } else {
+                        activeStroke = null
+                    }
+                }
+            }
+            if (cameraPenDown && command != "RAISE") activeStroke?.points?.add(cameraCursor)
         }
     }
 
@@ -192,7 +212,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
             Text(feedback, color = Color(0xFFB9D6FF), style = MaterialTheme.typography.bodyLarge)
             MovementArena(game.title, command, Modifier.weight(1f).fillMaxWidth(), movementLabel(expectedAction))
         } else if (isColoring) {
-            Text("Pilih warna, lalu gambar pada bidang putih.", color = Color.White)
+            Text("Pilih warna. Angkat tangan untuk mulai/berhenti melukis; geser kiri/kanan dan lompat/jongkok untuk menggerakkan kuas.", color = Color.White)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Color(0xFFE85D75), Color(0xFFFFD166), Color(0xFF06D6A0), Color(0xFF4D96FF), Color.White, Color.Black).forEach { color ->
                     Button(onClick = { selectedColor = color }, colors = ButtonDefaults.buttonColors(containerColor = color), contentPadding = PaddingValues(4.dp), modifier = Modifier.size(42.dp)) { }
@@ -204,21 +224,26 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
             Canvas(
                 Modifier.weight(1f).fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
                     .pointerInput(selectedColor) {
+                        val canvasWidth = size.width.toFloat().coerceAtLeast(1f)
+                        val canvasHeight = size.height.toFloat().coerceAtLeast(1f)
+                        fun mapPoint(point: Offset) = Offset(point.x / canvasWidth * 1600f, point.y / canvasHeight * 900f)
                         detectDragGestures(
                             onDragStart = { point ->
-                                val stroke = DrawingStroke(androidx.compose.runtime.mutableStateListOf(point), selectedColor)
+                                val stroke = DrawingStroke(androidx.compose.runtime.mutableStateListOf(mapPoint(point)), selectedColor)
                                 drawingStrokes.add(stroke)
                                 activeStroke = stroke
                             },
-                            onDrag = { change, _ -> activeStroke?.points?.add(change.position) }
+                            onDrag = { change, _ -> activeStroke?.points?.add(mapPoint(change.position)) }
                         )
                     }
             ) {
                 drawingStrokes.forEach { stroke ->
                     stroke.points.zipWithNext().forEach { (a, b) ->
-                        drawLine(stroke.color, a, b, strokeWidth = 18f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(stroke.color, Offset(a.x / 1600f * size.width, a.y / 900f * size.height), Offset(b.x / 1600f * size.width, b.y / 900f * size.height), strokeWidth = 18f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     }
                 }
+                drawCircle(Color(0xFF263238), 16f, Offset(cameraCursor.x / 1600f * size.width, cameraCursor.y / 900f * size.height))
+                drawCircle(Color.White, 7f, Offset(cameraCursor.x / 1600f * size.width, cameraCursor.y / 900f * size.height))
             }
             Text("Gambar disimpan ke Pictures/GerakCerdasKids dan PDF ke Documents/GerakCerdasKids.", color = Color.LightGray)
         } else {
