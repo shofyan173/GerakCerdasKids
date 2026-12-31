@@ -403,7 +403,7 @@ private fun gameRound(id: Int, step: Int): GameRound {
 }
 
 @Composable
-private fun MovementArena(title: String, command: String, modifier: Modifier = Modifier) {
+private fun MovementArena(title: String, command: String, modifier: Modifier = Modifier, objective: String = "") {
     val targetX = when (command) { "LEFT" -> -0.28f; "RIGHT" -> 0.28f; else -> 0f }
     val playerX by androidx.compose.animation.core.animateFloatAsState(targetX, androidx.compose.animation.core.tween(220), label = "player-x")
     val jump by androidx.compose.animation.core.animateFloatAsState(if (command == "JUMP" || command == "RAISE") 1f else 0f, androidx.compose.animation.core.tween(260), label = "player-jump")
@@ -421,7 +421,33 @@ private fun MovementArena(title: String, command: String, modifier: Modifier = M
         drawCircle(Color(0xFFFFD166), size.minDimension * 0.025f, Offset(size.width * 0.18f, size.height * 0.22f))
         drawCircle(Color(0xFFFFD166), size.minDimension * 0.025f, Offset(size.width * 0.82f, size.height * 0.16f))
     }
+    Text("Target gerakan: $objective", color = Color(0xFFFFD166), style = MaterialTheme.typography.titleLarge)
     Text(when (command) { "JUMP" -> "LOMPAT!"; "LEFT" -> "KE KIRI"; "RIGHT" -> "KE KANAN"; "DUCK" -> "MENUNDUK!"; "RAISE" -> "ANGKAT TANGAN!"; else -> "Berdiri di depan kamera dan mulai bergerak" }, color = Color.White, style = MaterialTheme.typography.titleLarge)
+}
+
+private fun expectedMovementAction(gameId: Int, progress: Int): String {
+    val pattern = when (gameId) {
+        1 -> listOf("JUMP", "JUMP", "DUCK", "JUMP")
+        2 -> listOf("LEFT", "RIGHT", "LEFT", "RIGHT")
+        3 -> listOf("DUCK", "LEFT", "RIGHT", "DUCK")
+        4 -> listOf("RAISE", "LEFT", "RAISE", "RIGHT")
+        5 -> listOf("JUMP", "LEFT", "JUMP", "RIGHT")
+        6 -> listOf("LEFT", "RIGHT", "JUMP", "DUCK")
+        7 -> listOf("RAISE", "RAISE", "LEFT", "RIGHT")
+        8 -> listOf("LEFT", "RAISE", "RIGHT", "RAISE")
+        9 -> listOf("RAISE", "LEFT", "RIGHT", "RAISE")
+        else -> listOf("DUCK", "JUMP", "RAISE", "LEFT", "RIGHT")
+    }
+    return pattern[progress % pattern.size]
+}
+
+private fun movementLabel(command: String): String = when (command) {
+    "LEFT" -> "GESER KE KIRI"
+    "RIGHT" -> "GESER KE KANAN"
+    "JUMP" -> "LOMPAT"
+    "DUCK" -> "JONGKOK"
+    "RAISE" -> "ANGKAT KEDUA TANGAN"
+    else -> "MULAI BERGERAK"
 }
 
 private class MotionServer(private val onCommand: (String) -> Unit) {
