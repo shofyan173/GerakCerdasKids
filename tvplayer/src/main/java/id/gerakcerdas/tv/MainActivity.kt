@@ -207,24 +207,78 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         } else {
             Text(round.question, color = Color.White, style = MaterialTheme.typography.headlineMedium)
             Text(feedback, color = Color(0xFFFFD166), style = MaterialTheme.typography.titleMedium)
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                round.options.forEachIndexed { index, option ->
-                    Button(
-                        onClick = {
-                            if (index == round.correctIndex) {
-                                MainActivity.addScore(context, 5)
-                                feedback = "Benar! Hebat sekali. +5 poin"
-                            } else {
-                                feedback = "Coba lagi. Perhatikan pertanyaannya."
-                            }
-                            roundIndex++
-                        },
-                        modifier = Modifier.fillMaxWidth(0.65f).height(64.dp)
-                    ) { Text(option, style = MaterialTheme.typography.titleLarge) }
+            Text("GERAKKAN TUBUH: GESER KIRI/KANAN UNTUK MEMILIH, LALU LOMPAT UNTUK MENJAWAB", color = Color(0xFFB9D6FF), style = MaterialTheme.typography.labelLarge)
+            MotionChoiceArena(
+                game = game,
+                round = round,
+                command = command,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                onResult = { correct ->
+                    if (correct) {
+                        MainActivity.addScore(context, 5)
+                        feedback = "Benar! Jawaban dipilih dengan gerakan tubuh. +5 poin"
+                        roundIndex++
+                    } else {
+                        feedback = "Belum tepat. Geser ke pilihan lain lalu lompat."
+                    }
+                }
+            )
+        }
+        Button(onClick = onBack) { Text("Kembali ke daftar permainan") }
+    }
+}
+
+@Composable
+private fun MotionChoiceArena(
+    game: GameDefinition,
+    round: GameRound,
+    command: String,
+    modifier: Modifier = Modifier,
+    onResult: (Boolean) -> Unit
+) {
+    var lane by remember(game.id) { mutableIntStateOf(1) }
+    var lastHandled by remember(game.id) { mutableStateOf("") }
+    LaunchedEffect(command) {
+        if (command != lastHandled) {
+            lastHandled = command
+            when (command) {
+                "LEFT" -> lane = (lane - 1).coerceAtLeast(0)
+                "RIGHT" -> lane = (lane + 1).coerceAtMost(round.options.lastIndex)
+                "JUMP", "RAISE" -> onResult(lane == round.correctIndex)
+            }
+        }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            round.options.forEachIndexed { index, option ->
+                val selected = lane == index
+                Card(
+                    modifier = Modifier.weight(1f).height(150.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selected) Color(0xFF176B87) else Color(0xFF24395F)
+                    ),
+                    border = if (selected) androidx.compose.foundation.BorderStroke(4.dp, Color(0xFFFFD166)) else null
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(listOf("①", "②", "③").getOrElse(index) { "•" }, color = Color(0xFFFFD166), style = MaterialTheme.typography.headlineMedium)
+                            Text(option, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                            if (selected) Text("PILIHAN AKTIF", color = Color(0xFFFFD166), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             }
         }
-        Button(onClick = onBack) { Text("Kembali ke daftar permainan") }
+        Canvas(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF1D3154), RoundedCornerShape(24.dp))) {
+            val x = size.width * ((lane + 0.5f) / round.options.size)
+            val y = size.height * 0.72f
+            drawLine(Color(0xFF8BD3FF), Offset(0f, y + 34f), Offset(size.width, y + 34f), 7f)
+            drawCircle(Color(0xFFFFD166), 30f, Offset(x, y - 38f))
+            drawRoundRect(Color(0xFF06D6A0), Offset(x - 27f, y, ), androidx.compose.ui.geometry.Size(54f, 70f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f))
+            drawLine(Color.White, Offset(x - 12f, y + 65f), Offset(x - 28f, y + 105f), 9f)
+            drawLine(Color.White, Offset(x + 12f, y + 65f), Offset(x + 28f, y + 105f), 9f)
+        }
+        Text("Posisi pemain: jalur ${lane + 1} dari ${round.options.size}. LOMPAT untuk konfirmasi.", color = Color.White, style = MaterialTheme.typography.titleMedium)
     }
 }
 
