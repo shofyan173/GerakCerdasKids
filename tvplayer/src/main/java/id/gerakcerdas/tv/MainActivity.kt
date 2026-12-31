@@ -6,6 +6,8 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -17,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import id.gerakcerdas.shared.GameCatalog
 import id.gerakcerdas.shared.GameDefinition
@@ -80,33 +84,107 @@ private fun TvHome(server: MotionServer) {
 @Composable
 private fun GamePlayScreen(game: GameDefinition, onBack: () -> Unit) {
     val command = MainActivity.motionCommand
-    val score = MainActivity.score
+    val globalScore = MainActivity.score
+    var roundIndex by remember(game.id) { mutableIntStateOf(0) }
+    var feedback by remember(game.id) { mutableStateOf("Pilih jawaban yang benar.") }
+    var selectedColor by remember { mutableStateOf(Color(0xFFE85D75)) }
+    val drawingPoints = remember { androidx.compose.runtime.mutableStateListOf<Offset>() }
+    val isMovement = game.category == "Gerak"
+    val isColoring = game.category == "Mewarnai" || game.id == 30
+    val round = remember(game.id, roundIndex) { gameRound(game.id, roundIndex) }
+
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF101B35)).padding(36.dp),
+        Modifier.fillMaxSize().background(Color(0xFF101B35)).padding(30.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(game.title, color = Color.White, style = MaterialTheme.typography.headlineLarge)
-            Text("Skor: $score", color = Color(0xFFFFD166), style = MaterialTheme.typography.titleLarge)
+            Text("Skor: $globalScore", color = Color(0xFFFFD166), style = MaterialTheme.typography.titleLarge)
         }
-        Spacer(Modifier.height(16.dp))
-        Text(game.instruction, color = Color.White, style = MaterialTheme.typography.headlineMedium)
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF1D3154), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(when (command) {
-                    "JUMP" -> "🐸 MELONCAT!"
-                    "LEFT" -> "⬅️ KE KIRI"
-                    "RIGHT" -> "➡️ KE KANAN"
-                    "DUCK" -> "🙇 MENUNDUK!"
-                    "RAISE" -> "🙌 TANGAN DI ATAS!"
-                    else -> "Ayo mulai bergerak!"
-                }, color = Color.White, style = MaterialTheme.typography.displayMedium)
-                Text("Gerakan terbaca: $command", color = Color(0xFFB9D6FF))
+        if (isMovement) {
+            Text(game.instruction, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF1D3154), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(when (command) {
+                        "JUMP" -> "🐸 MELONCAT!"
+                        "LEFT" -> "⬅️ KE KIRI"
+                        "RIGHT" -> "➡️ KE KANAN"
+                        "DUCK" -> "🙇 MENUNDUK!"
+                        "RAISE" -> "🙌 TANGAN DI ATAS!"
+                        else -> "Ayo mulai bergerak!"
+                    }, color = Color.White, style = MaterialTheme.typography.displayMedium)
+                    Text("Gerakan terbaca: $command", color = Color(0xFFB9D6FF))
+                    Text("Pastikan tubuh terlihat penuh oleh kamera HP.", color = Color.LightGray)
+                }
+            }
+        } else if (isColoring) {
+            Text("Pilih warna, lalu gambar pada bidang putih.", color = Color.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Color(0xFFE85D75), Color(0xFFFFD166), Color(0xFF06D6A0), Color(0xFF4D96FF), Color.White, Color.Black).forEach { color ->
+                    Button(onClick = { selectedColor = color }, colors = ButtonDefaults.buttonColors(containerColor = color), contentPadding = PaddingValues(4.dp), modifier = Modifier.size(42.dp)) { }
+                }
+                OutlinedButton(onClick = { drawingPoints.clear() }) { Text("Hapus") }
+            }
+            Canvas(
+                Modifier.weight(1f).fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+                    .pointerInput(selectedColor) {
+                        detectDragGestures(
+                            onDragStart = { drawingPoints.add(it) },
+                            onDrag = { change, _ -> drawingPoints.add(change.position) }
+                        )
+                    }
+            ) {
+                drawingPoints.zipWithNext().forEach { (a, b) ->
+                    drawLine(selectedColor, a, b, strokeWidth = 18f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+            Text("Gambar dapat dihapus dan dibuat ulang.", color = Color.LightGray)
+        } else {
+            Text(round.question, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text(feedback, color = Color(0xFFFFD166), style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                round.options.forEachIndexed { index, option ->
+                    Button(
+                        onClick = {
+                            if (index == round.correctIndex) {
+                                MainActivity.score += 5
+                                feedback = "Benar! Hebat sekali. +5 poin"
+                            } else {
+                                feedback = "Coba lagi. Perhatikan pertanyaannya."
+                            }
+                            roundIndex++
+                        },
+                        modifier = Modifier.fillMaxWidth(0.65f).height(64.dp)
+                    ) { Text(option, style = MaterialTheme.typography.titleLarge) }
+                }
             }
         }
         Button(onClick = onBack) { Text("Kembali ke daftar permainan") }
     }
+}
+
+private data class GameRound(val question: String, val options: List<String>, val correctIndex: Int)
+
+private fun gameRound(id: Int, step: Int): GameRound {
+    val rounds = when (id) {
+        11 -> listOf(GameRound("Huruf apakah ini?  A", listOf("A", "B", "C"), 0), GameRound("Huruf apakah ini?  B", listOf("D", "B", "P"), 1))
+        12 -> listOf(GameRound("Susun kata: B - U - K - U", listOf("BUKU", "KUBU", "UBUK"), 0))
+        13 -> listOf(GameRound("Ejaan yang benar untuk kata MATA?", listOf("M-A-T-A", "M-T-A-A", "A-M-T-A"), 0))
+        14 -> listOf(GameRound("Gambar apel cocok dengan kata ...", listOf("APEL", "BOLA", "IKAN"), 0))
+        15 -> listOf(GameRound("Kelinci suka makan ...", listOf("Wortel", "Batu", "Sepatu"), 0))
+        16 -> listOf(GameRound("Pilih angka DELAPAN", listOf("6", "8", "9"), 1))
+        17 -> listOf(GameRound("Berapakah 2 + 3?", listOf("4", "5", "6"), 1), GameRound("Berapakah 4 + 1?", listOf("5", "6", "7"), 0))
+        18 -> listOf(GameRound("Berapakah 5 - 2?", listOf("2", "3", "4"), 1))
+        19 -> listOf(GameRound("Bentuk apa yang memiliki tiga sisi?", listOf("Lingkaran", "Segitiga", "Persegi"), 1))
+        20 -> listOf(GameRound("Warna daun biasanya ...", listOf("Hijau", "Ungu", "Biru"), 0))
+        26 -> listOf(GameRound("Hewan yang memiliki belalai adalah ...", listOf("Gajah", "Kucing", "Ayam"), 0))
+        27 -> listOf(GameRound("Bayangan yang cocok untuk bola adalah ...", listOf("Bulat", "Kotak", "Segitiga"), 0))
+        28 -> listOf(GameRound("Suara 'meong' berasal dari ...", listOf("Kucing", "Sapi", "Bebek"), 0))
+        29 -> listOf(GameRound("Bagian tubuh untuk melihat adalah ...", listOf("Mata", "Telinga", "Kaki"), 0))
+        else -> listOf(GameRound("Pilih jawaban yang benar: 1 + 1 = ...", listOf("1", "2", "3"), 1))
+    }
+    return rounds[step % rounds.size]
 }
 
 private class MotionServer(private val onCommand: (String) -> Unit) {
