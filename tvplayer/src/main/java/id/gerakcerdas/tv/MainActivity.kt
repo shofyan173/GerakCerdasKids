@@ -82,6 +82,10 @@ private fun TvHome(server: MotionServer) {
                 Text("Belajar sambil bergerak!", color = Color(0xFFB9D6FF), style = MaterialTheme.typography.titleMedium)
                 Text("Profil: $childName ($ageGroup)", color = Color(0xFFFFD166))
                 Text("IP TV: ${server.localIp()}  •  Port 47831", color = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(12.dp).background(if (server.clientConnected) Color(0xFF06D6A0) else Color(0xFFFF6B6B), RoundedCornerShape(50)))
+                    Text(if (server.clientConnected) "HP TERHUBUNG" else "MENUNGGU KONEKSI HP", color = if (server.clientConnected) Color(0xFF06D6A0) else Color(0xFFFFB4A2), style = MaterialTheme.typography.titleMedium)
+                }
                 OutlinedButton(onClick = { showParent = true }) { Text("Pengaturan Orang Tua") }
                 Text("Hubungkan HP ke Wi-Fi yang sama, lalu masukkan IP TV di aplikasi Controller.", color = Color.LightGray)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -169,20 +173,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
         }
         if (isMovement) {
             Text(game.instruction, color = Color.White, style = MaterialTheme.typography.headlineMedium)
-            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF1D3154), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(when (command) {
-                        "JUMP" -> "🐸 MELONCAT!"
-                        "LEFT" -> "⬅️ KE KIRI"
-                        "RIGHT" -> "➡️ KE KANAN"
-                        "DUCK" -> "🙇 MENUNDUK!"
-                        "RAISE" -> "🙌 TANGAN DI ATAS!"
-                        else -> "Ayo mulai bergerak!"
-                    }, color = Color.White, style = MaterialTheme.typography.displayMedium)
-                    Text("Gerakan terbaca: $command", color = Color(0xFFB9D6FF))
-                    Text("Pastikan tubuh terlihat penuh oleh kamera HP.", color = Color.LightGray)
-                }
-            }
+            MovementArena(game.title, command, Modifier.weight(1f).fillMaxWidth())
         } else if (isColoring) {
             Text("Pilih warna, lalu gambar pada bidang putih.", color = Color.White)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -342,7 +333,31 @@ private fun gameRound(id: Int, step: Int): GameRound {
     return rounds[step % rounds.size]
 }
 
+@Composable
+private fun MovementArena(title: String, command: String, modifier: Modifier = Modifier) {
+    val targetX = when (command) { "LEFT" -> -0.28f; "RIGHT" -> 0.28f; else -> 0f }
+    val playerX by androidx.compose.animation.core.animateFloatAsState(targetX, androidx.compose.animation.core.tween(220), label = "player-x")
+    val jump by androidx.compose.animation.core.animateFloatAsState(if (command == "JUMP" || command == "RAISE") 1f else 0f, androidx.compose.animation.core.tween(260), label = "player-jump")
+    val duck by androidx.compose.animation.core.animateFloatAsState(if (command == "DUCK") 1f else 0f, androidx.compose.animation.core.tween(180), label = "player-duck")
+    Canvas(modifier.background(Color(0xFF1D3154), RoundedCornerShape(28.dp))) {
+        val groundY = size.height * 0.78f
+        drawLine(Color(0xFF8BD3FF), Offset(0f, groundY), Offset(size.width, groundY), 8f)
+        val centerX = size.width * (0.5f + playerX)
+        val baseY = groundY - size.height * 0.13f - jump * size.height * 0.22f + duck * size.height * 0.08f
+        val bodyHeight = size.height * (0.18f - duck * 0.06f)
+        drawCircle(Color(0xFFFFD166), size.minDimension * 0.055f, Offset(centerX, baseY - bodyHeight * 0.72f))
+        drawRoundRect(Color(0xFF06D6A0), Offset(centerX - size.width * 0.055f, baseY - bodyHeight * 0.55f), androidx.compose.ui.geometry.Size(size.width * 0.11f, bodyHeight), cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f))
+        drawLine(Color.White, Offset(centerX - size.width * 0.035f, baseY + bodyHeight * 0.4f), Offset(centerX - size.width * 0.07f, groundY), 12f)
+        drawLine(Color.White, Offset(centerX + size.width * 0.035f, baseY + bodyHeight * 0.4f), Offset(centerX + size.width * 0.07f, groundY), 12f)
+        drawCircle(Color(0xFFFFD166), size.minDimension * 0.025f, Offset(size.width * 0.18f, size.height * 0.22f))
+        drawCircle(Color(0xFFFFD166), size.minDimension * 0.025f, Offset(size.width * 0.82f, size.height * 0.16f))
+    }
+    Text(when (command) { "JUMP" -> "LOMPAT!"; "LEFT" -> "KE KIRI"; "RIGHT" -> "KE KANAN"; "DUCK" -> "MENUNDUK!"; "RAISE" -> "ANGKAT TANGAN!"; else -> "Berdiri di depan kamera dan mulai bergerak" }, color = Color.White, style = MaterialTheme.typography.titleLarge)
+}
+
 private class MotionServer(private val onCommand: (String) -> Unit) {
+    var clientConnected by mutableStateOf(false)
+        private set
     @Volatile private var running = false
     private var server: ServerSocket? = null
     fun start() {
@@ -353,6 +368,7 @@ private class MotionServer(private val onCommand: (String) -> Unit) {
                 server = ServerSocket(47831)
                 while (running) {
                     val client = server?.accept() ?: break
+                    Handler(Looper.getMainLooper()).post { clientConnected = true }
                     Thread {
                         try {
                             client.getInputStream().bufferedReader().useLines { lines ->
@@ -363,7 +379,10 @@ private class MotionServer(private val onCommand: (String) -> Unit) {
                                 }
                             }
                         } catch (_: Exception) {
-                        } finally { try { client.close() } catch (_: Exception) {} }
+                        } finally {
+                            try { client.close() } catch (_: Exception) {}
+                            Handler(Looper.getMainLooper()).post { clientConnected = false }
+                        }
                     }.start()
                 }
             } catch (_: Exception) { running = false }
