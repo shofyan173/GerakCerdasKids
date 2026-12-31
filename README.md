@@ -10,7 +10,13 @@ Aplikasi edukasi anak berbasis gerakan tubuh untuk Android dan Android TV.
 - Progres tersimpan secara lokal.
 
 ## Status
-Pembangunan awal. APK belum dinyatakan siap sebelum GitHub Actions berhasil dan pengujian perangkat dilakukan.
+Pembangunan awal. APK belum dinyatakan siap sebelum GitHub Actions berhasil dan pengujian perangkat dilakukan. Rincian spesifikasi 30 gameplay ada di [docs/30-GAME-PLAN.md](docs/30-GAME-PLAN.md).
+
+## Persyaratan Controller HP
+- Layar HP tetap menyala selama sesi bermain.
+- Kamera depan memilih sudut pandang terlebar yang tersedia (ultra-wide jika didukung), dengan pilihan lensa biasa/wide bila tersedia dan fallback ke kamera depan standar.
+- Deteksi pose seluruh tubuh secara real-time dengan indikator visual tubuh terdeteksi, gerakan yang dikenali, dan status koneksi/pengiriman perintah ke TV.
+- Gerakan tubuh harus menjadi mekanik utama permainan; tombol bukan pengganti gameplay.
 
 ## Modul
 - `controller`: aplikasi HP Android.
