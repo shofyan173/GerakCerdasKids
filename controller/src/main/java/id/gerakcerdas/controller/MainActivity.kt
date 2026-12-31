@@ -116,7 +116,7 @@ private fun CameraPoseView(
                         detector.process(image)
                             .addOnSuccessListener { pose ->
                                 if (pose.allPoseLandmarks.isNotEmpty()) {
-                                    tracker.process(pose)
+                                    tracker.process(pose, media.width)
                                     onStatus("Tubuh terdeteksi. Ikuti gerakan di layar TV.")
                                 }
                             }
@@ -137,7 +137,7 @@ private fun CameraPoseView(
 private class PoseMotionTracker(private val emit: (String) -> Unit) {
     private val last = AtomicLong(0)
     private var baselineHeadY: Float? = null
-    fun process(pose: Pose) {
+    fun process(pose: Pose, imageWidth: Int) {
         val nose = pose.getPoseLandmark(PoseLandmark.NOSE)?.position
         val leftShoulder = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER)?.position
         val rightShoulder = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER)?.position
@@ -154,8 +154,8 @@ private class PoseMotionTracker(private val emit: (String) -> Unit) {
             else -> {
                 val centerX = (leftShoulder.x + rightShoulder.x) / 2f
                 when {
-                    centerX < 0.42f * 1280f -> "LEFT"
-                    centerX > 0.58f * 1280f -> "RIGHT"
+                    centerX < 0.42f * imageWidth -> "LEFT"
+                    centerX > 0.58f * imageWidth -> "RIGHT"
                     else -> null
                 }
             }
