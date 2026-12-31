@@ -211,36 +211,57 @@ private fun CameraPoseView(
 
 private class PoseMotionTracker(private val emit: (String) -> Unit) {
     private val last = AtomicLong(0)
-    private var baselineHeadY: Float? = null
+    private var neutralCenterX: Float? = null
+    private var neutralNoseY: Float? = null
+    private var neutralShoulderY: Float? = null
     private var raiseLatched = false
     @Volatile var currentMotion: String = "BELUM ADA GERAKAN"
         private set
+
     fun process(pose: Pose, imageWidth: Int) {
-        val nose = pose.getPoseLandmark(PoseLandmark.NOSE)?.position
-        val leftShoulder = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER)?.position
-        val rightShoulder = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER)?.position
-        val leftWrist = pose.getPoseLandmark(PoseLandmark.LEFT_WRIST)?.position
-        val rightWrist = pose.getPoseLandmark(PoseLandmark.RIGHT_WRIST)?.position
+        val nose = pose.getPoseLandmark(PoseLandmark.NOSE)
+        val leftShoulder = pose.getPoseLandmark(PoseLandmark.LEFT_SHOULDER)
+        val rightShoulder = pose.getPoseLandmark(PoseLandmark.RIGHT_SHOULDER)
+        val leftWrist = pose.getPoseLandmark(PoseLandmark.LEFT_WRIST)
+        val rightWrist = pose.getPoseLandmark(PoseLandmark.RIGHT_WRIST)
         if (nose == null || leftShoulder == null || rightShoulder == null) return
-        if (baselineHeadY == null) baselineHeadY = nose.y
-        val baseline = baselineHeadY ?: nose.y
+        if (nose.inFrameLikelihood < 0.45f || leftShoulder.inFrameLikelihood < 0.45f || rightShoulder.inFrameLikelihood < 0.45f) return
+
+        val centerX = (leftShoulder.position.x + rightShoulder.position.x) / 2f
+        val shoulderWidth = kotlin.math.abs(leftShoulder.position.x - rightShoulder.position.x).coerceAtLeast(imageWidth * 0.08f)
+        val headY = nose.position.y
+        val shoulderY = (leftShoulder.position.y + rightShoulder.position.y) / 2f
+        if (neutralCenterX == null) neutralCenterX = centerX
+        if (neutralNoseY == null) neutralNoseY = headY
+        if (neutralShoulderY == null) neutralShoulderY = shoulderY
+
+        val baselineX = neutralCenterX ?: centerX
+        val baselineHeadY = neutralNoseY ?: headY
+        val baselineShoulderY = neutralShoulderY ?: shoulderY
+        val leftRaised = leftWrist != null && leftWrist.inFrameLikelihood > 0.45f &&
+            leftWrist.position.y < leftShoulder.position.y - shoulderWidth * 0.22f
+        val rightRaised = rightWrist != null && rightWrist.inFrameLikelihood > 0.45f &&
+            rightWrist.position.y < rightShoulder.position.y - shoulderWidth * 0.22f
+
         val command = when {
-            (leftWrist?.y ?: 1f) < leftShoulder.y - 35f || (rightWrist?.y ?: 1f) < rightShoulder.y - 35f -> "RAISE"
-            nose.y < baseline - 35f -> "JUMP"
-            nose.y > baseline + 55f -> "DUCK"
-            else -> {
-                val centerX = (leftShoulder.x + rightShoulder.x) / 2f
-                when {
-                    centerX < 0.42f * imageWidth -> "LEFT"
-                    centerX > 0.58f * imageWidth -> "RIGHT"
-                    else -> null
-                }
-            }
-        } ?: run {
+            leftRaised || rightRaised -> "RAISE"
+            headY < baselineHeadY - shoulderWidth * 0.28f -> "JUMP"
+            shoulderY > baselineShoulderY + shoulderWidth * 0.24f -> "DUCK"
+            centerX < baselineX - shoulderWidth * 0.32f -> "LEFT"
+            centerX > baselineX + shoulderWidth * 0.32f -> "RIGHT"
+            else -> null
+        }
+
+        if (command == null) {
             currentMotion = "SIAP"
             raiseLatched = false
+            // Adapt the neutral reference slowly while the child is standing still.
+            neutralCenterX = baselineX * 0.96f + centerX * 0.04f
+            neutralNoseY = baselineHeadY * 0.96f + headY * 0.04f
+            neutralShoulderY = baselineShoulderY * 0.96f + shoulderY * 0.04f
             return
         }
+
         currentMotion = when (command) {
             "JUMP" -> "LOMPAT"
             "LEFT" -> "GESER KIRI"
