@@ -34,6 +34,7 @@ import com.google.mlkit.vision.pose.PoseLandmark
 import java.io.BufferedWriter
 import java.io.OutputStreamWriter
 import java.net.Socket
+import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
@@ -289,10 +290,12 @@ private class MotionSocket {
     @Volatile private var writer: BufferedWriter? = null
     @Synchronized fun connect(host: String): Boolean = try {
         close()
-        val s = Socket(host, 47831)
-        s.soTimeout = 2500
+        val s = Socket()
+        s.tcpNoDelay = true
+        s.keepAlive = true
+        s.connect(InetSocketAddress(host, 47831), 4000)
         socket = s
-        writer = BufferedWriter(OutputStreamWriter(s.getOutputStream()))
+        writer = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
         true
     } catch (_: Exception) { close(); false }
     @Synchronized fun send(command: String) {
