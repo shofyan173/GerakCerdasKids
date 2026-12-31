@@ -408,20 +408,104 @@ private data class GameRound(val question: String, val options: List<String>, va
 
 private fun gameRound(id: Int, step: Int): GameRound {
     val rounds = when (id) {
-        11 -> listOf(GameRound("Huruf apakah ini?  A", listOf("A", "B", "C"), 0), GameRound("Huruf apakah ini?  B", listOf("D", "B", "P"), 1))
-        12 -> listOf(GameRound("Susun kata: B - U - K - U", listOf("BUKU", "KUBU", "UBUK"), 0))
-        13 -> listOf(GameRound("Ejaan yang benar untuk kata MATA?", listOf("M-A-T-A", "M-T-A-A", "A-M-T-A"), 0))
-        14 -> listOf(GameRound("Gambar apel cocok dengan kata ...", listOf("APEL", "BOLA", "IKAN"), 0))
-        15 -> listOf(GameRound("Kelinci suka makan ...", listOf("Wortel", "Batu", "Sepatu"), 0))
-        16 -> listOf(GameRound("Pilih angka DELAPAN", listOf("6", "8", "9"), 1))
-        17 -> listOf(GameRound("Berapakah 2 + 3?", listOf("4", "5", "6"), 1), GameRound("Berapakah 4 + 1?", listOf("5", "6", "7"), 0))
-        18 -> listOf(GameRound("Berapakah 5 - 2?", listOf("2", "3", "4"), 1))
-        19 -> listOf(GameRound("Bentuk apa yang memiliki tiga sisi?", listOf("Lingkaran", "Segitiga", "Persegi"), 1))
-        20 -> listOf(GameRound("Warna daun biasanya ...", listOf("Hijau", "Ungu", "Biru"), 0))
-        26 -> listOf(GameRound("Hewan yang memiliki belalai adalah ...", listOf("Gajah", "Kucing", "Ayam"), 0))
-        27 -> listOf(GameRound("Bayangan yang cocok untuk bola adalah ...", listOf("Bulat", "Kotak", "Segitiga"), 0))
-        28 -> listOf(GameRound("Suara 'meong' berasal dari ...", listOf("Kucing", "Sapi", "Bebek"), 0))
-        29 -> listOf(GameRound("Bagian tubuh untuk melihat adalah ...", listOf("Mata", "Telinga", "Kaki"), 0))
+        11 -> listOf(
+            GameRound("Kenali huruf A", listOf("A", "B", "C"), 0),
+            GameRound("Kenali huruf B", listOf("D", "B", "P"), 1),
+            GameRound("Kenali huruf C", listOf("C", "G", "O"), 0),
+            GameRound("Kenali huruf D", listOf("B", "D", "O"), 1),
+            GameRound("Kenali huruf E", listOf("F", "E", "P"), 1)
+        )
+        12 -> listOf(
+            GameRound("Susun huruf: B - U - K - U", listOf("BUKU", "KUBU", "UBUK"), 0),
+            GameRound("Susun huruf: B - O - L - A", listOf("BOLA", "LOBA", "ABOL"), 0),
+            GameRound("Susun huruf: S - A - P - I", listOf("SAPI", "APIS", "PISA"), 0),
+            GameRound("Susun huruf: M - A - T - A", listOf("MATA", "TAMA", "ATAM"), 0),
+            GameRound("Susun huruf: B - A - J - U", listOf("BAJU", "JUBA", "ABUJ"), 0)
+        )
+        13 -> listOf(
+            GameRound("Ejaan yang benar untuk MATA?", listOf("M-A-T-A", "M-T-A-A", "A-M-T-A"), 0),
+            GameRound("Ejaan yang benar untuk BUKU?", listOf("B-U-K-U", "B-K-U-U", "U-B-K-U"), 0),
+            GameRound("Ejaan yang benar untuk SAPI?", listOf("S-A-P-I", "S-P-A-I", "A-S-I-P"), 0),
+            GameRound("Ejaan yang benar untuk BOLA?", listOf("B-O-L-A", "B-L-O-A", "O-B-A-L"), 0),
+            GameRound("Ejaan yang benar untuk KAKI?", listOf("K-A-K-I", "K-K-A-I", "A-K-I-K"), 0)
+        )
+        14 -> listOf(
+            GameRound("Gambar apel cocok dengan kata ...", listOf("APEL", "BOLA", "IKAN"), 0),
+            GameRound("Gambar ikan cocok dengan kata ...", listOf("KUCING", "IKAN", "TOPI"), 1),
+            GameRound("Gambar rumah cocok dengan kata ...", listOf("RUMAH", "ROTI", "RODA"), 0),
+            GameRound("Gambar mobil cocok dengan kata ...", listOf("MEJA", "MOBIL", "MATA"), 1),
+            GameRound("Gambar pisang cocok dengan kata ...", listOf("PISANG", "PIRING", "PENSIL"), 0)
+        )
+        15 -> listOf(
+            GameRound("Kelinci suka makan ...", listOf("Wortel", "Batu", "Sepatu"), 0),
+            GameRound("Ikan hidup di ...", listOf("Air", "Pohon", "Awan"), 0),
+            GameRound("Saat hujan kita memakai ...", listOf("Payung", "Kacamata", "Sendok"), 0),
+            GameRound("Burung bergerak dengan ...", listOf("Sayap", "Roda", "Sirip"), 0),
+            GameRound("Matahari terlihat pada ...", listOf("Siang", "Tengah malam", "Di bawah laut"), 0)
+        )
+        16 -> listOf(
+            GameRound("Tangkap angka DELAPAN", listOf("6", "8", "9"), 1),
+            GameRound("Tangkap angka TIGA", listOf("3", "5", "7"), 0),
+            GameRound("Tangkap angka LIMA", listOf("2", "5", "8"), 1),
+            GameRound("Tangkap angka SEMBILAN", listOf("6", "9", "4"), 1),
+            GameRound("Tangkap angka DUA", listOf("1", "2", "3"), 1)
+        )
+        17 -> listOf(
+            GameRound("Berapakah 2 + 3?", listOf("4", "5", "6"), 1),
+            GameRound("Berapakah 4 + 1?", listOf("5", "6", "7"), 0),
+            GameRound("Berapakah 3 + 4?", listOf("6", "7", "8"), 1),
+            GameRound("Berapakah 5 + 2?", listOf("8", "6", "7"), 2),
+            GameRound("Berapakah 6 + 3?", listOf("8", "9", "10"), 1)
+        )
+        18 -> listOf(
+            GameRound("Berapakah 5 - 2?", listOf("2", "3", "4"), 1),
+            GameRound("Berapakah 8 - 3?", listOf("4", "5", "6"), 1),
+            GameRound("Berapakah 7 - 4?", listOf("2", "3", "4"), 1),
+            GameRound("Berapakah 9 - 5?", listOf("3", "4", "5"), 1),
+            GameRound("Berapakah 6 - 1?", listOf("4", "5", "6"), 1)
+        )
+        19 -> listOf(
+            GameRound("Bentuk dengan tiga sisi?", listOf("Lingkaran", "Segitiga", "Persegi"), 1),
+            GameRound("Bentuk tanpa sudut?", listOf("Lingkaran", "Persegi", "Segitiga"), 0),
+            GameRound("Bentuk dengan empat sisi sama?", listOf("Segitiga", "Persegi", "Oval"), 1),
+            GameRound("Bentuk seperti telur?", listOf("Oval", "Persegi", "Bintang"), 0),
+            GameRound("Bentuk dengan lima sudut?", listOf("Lingkaran", "Segilima", "Persegi"), 1)
+        )
+        20 -> listOf(
+            GameRound("Warna daun biasanya ...", listOf("Hijau", "Ungu", "Biru"), 0),
+            GameRound("Warna langit cerah ...", listOf("Merah", "Biru", "Hitam"), 1),
+            GameRound("Warna pisang matang ...", listOf("Kuning", "Biru", "Abu-abu"), 0),
+            GameRound("Warna tomat matang ...", listOf("Putih", "Merah", "Ungu"), 1),
+            GameRound("Warna arang ...", listOf("Hitam", "Kuning", "Hijau"), 0)
+        )
+        26 -> listOf(
+            GameRound("Hewan yang memiliki belalai?", listOf("Gajah", "Kucing", "Ayam"), 0),
+            GameRound("Hewan yang menghasilkan susu?", listOf("Sapi", "Ikan", "Ular"), 0),
+            GameRound("Hewan yang bisa terbang?", listOf("Burung", "Kambing", "Kelinci"), 0),
+            GameRound("Hewan yang hidup di air?", listOf("Ikan", "Kuda", "Kucing"), 0),
+            GameRound("Hewan yang suka wortel?", listOf("Kelinci", "Singa", "Buaya"), 0)
+        )
+        27 -> listOf(
+            GameRound("Bayangan bola cocok dengan ...", listOf("Bulat", "Kotak", "Segitiga"), 0),
+            GameRound("Bayangan buku cocok dengan ...", listOf("Persegi panjang", "Lingkaran", "Bintang"), 0),
+            GameRound("Bayangan roda cocok dengan ...", listOf("Lingkaran", "Segitiga", "Persegi"), 0),
+            GameRound("Bayangan atap rumah cocok dengan ...", listOf("Segitiga", "Oval", "Lingkaran"), 0),
+            GameRound("Bayangan dadu cocok dengan ...", listOf("Persegi", "Bulat", "Oval"), 0)
+        )
+        28 -> listOf(
+            GameRound("Suara 'meong' berasal dari ...", listOf("Kucing", "Sapi", "Bebek"), 0),
+            GameRound("Suara 'moo' berasal dari ...", listOf("Sapi", "Ayam", "Kuda"), 0),
+            GameRound("Suara 'kwek-kwek' berasal dari ...", listOf("Bebek", "Kucing", "Kambing"), 0),
+            GameRound("Suara 'guk-guk' berasal dari ...", listOf("Anjing", "Ikan", "Burung"), 0),
+            GameRound("Suara 'kukuruyuk' berasal dari ...", listOf("Ayam jantan", "Sapi", "Kelinci"), 0)
+        )
+        29 -> listOf(
+            GameRound("Bagian tubuh untuk melihat?", listOf("Mata", "Telinga", "Kaki"), 0),
+            GameRound("Bagian tubuh untuk mendengar?", listOf("Hidung", "Telinga", "Tangan"), 1),
+            GameRound("Bagian tubuh untuk berjalan?", listOf("Kaki", "Mata", "Mulut"), 0),
+            GameRound("Bagian tubuh untuk mencium?", listOf("Hidung", "Lutut", "Siku"), 0),
+            GameRound("Bagian tubuh untuk memegang?", listOf("Tangan", "Rambut", "Gigi"), 0)
+        )
         else -> listOf(GameRound("Pilih jawaban yang benar: 1 + 1 = ...", listOf("1", "2", "3"), 1))
     }
     return rounds[step % rounds.size]
