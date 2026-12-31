@@ -38,12 +38,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         server = MotionServer { command -> runOnUiThread { motionCommand = command; if (command == "JUMP" || command == "RAISE") addScore(this@MainActivity, 1) } }
         server.start()
-        score = getSharedPreferences("gerakcerdas_progress", MODE_PRIVATE).getInt("score", 0)\n        setContent { MaterialTheme { TvHome(server) } }
+        score = getSharedPreferences("gerakcerdas_progress", MODE_PRIVATE).getInt("score", 0)
+        setContent { MaterialTheme { TvHome(server) } }
     }
     companion object {
         var motionCommand by mutableStateOf("Menunggu gerakan")
         var score by mutableIntStateOf(0)
-        fun addScore(context: Context, points: Int) {\n            score += points\n            context.getSharedPreferences("gerakcerdas_progress", Context.MODE_PRIVATE).edit().putInt("score", score).apply()\n        }\n    }
+        fun addScore(context: Context, points: Int) {
+            score += points
+            context.getSharedPreferences("gerakcerdas_progress", Context.MODE_PRIVATE).edit().putInt("score", score).apply()
+        }
+    }
     override fun onDestroy() { server.stop(); super.onDestroy() }
 }
 
