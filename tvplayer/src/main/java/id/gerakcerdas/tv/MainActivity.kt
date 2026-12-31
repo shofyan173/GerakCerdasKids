@@ -153,6 +153,7 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     LaunchedEffect(game.id) { while (remainingSeconds > 0) { delay(1000); remainingSeconds-- }; onBack() }
     var roundIndex by remember(game.id) { mutableIntStateOf(0) }
     LaunchedEffect(game.id, roundIndex) {
+        if (completed) return@LaunchedEffect
         tts.language = Locale("id", "ID")
         val spokenText = if (game.category == "Gerak" || game.category == "Mewarnai" || game.id == 30) {
             game.instruction
@@ -340,6 +341,73 @@ private fun GamePlayScreen(game: GameDefinition, sessionMinutes: Int, onBack: ()
     }
 }
 
+private fun gameOptionEmoji(gameId: Int, option: String): String {
+    val value = option.lowercase(Locale("id", "ID"))
+    return when (gameId) {
+        11, 12, 13 -> "🔤"
+        14 -> when {
+            "apel" in value -> "🍎"
+            "ikan" in value -> "🐟"
+            "rumah" in value -> "🏠"
+            "mobil" in value -> "🚗"
+            "pisang" in value -> "🍌"
+            else -> "🖼️"
+        }
+        15 -> when {
+            "wortel" in value -> "🥕"
+            "air" in value -> "💧"
+            "payung" in value -> "☂️"
+            "sayap" in value -> "🪽"
+            "siang" in value -> "☀️"
+            else -> "📖"
+        }
+        16, 17, 18 -> "🔢"
+        19, 27 -> when {
+            "lingkaran" in value || "bulat" in value -> "⚪"
+            "segitiga" in value -> "🔺"
+            "persegi" in value || "kotak" in value -> "🟦"
+            "oval" in value -> "🥚"
+            "bintang" in value -> "⭐"
+            else -> "🔷"
+        }
+        20 -> when {
+            "hijau" in value -> "🟢"
+            "biru" in value -> "🔵"
+            "merah" in value -> "🔴"
+            "kuning" in value -> "🟡"
+            "hitam" in value -> "⚫"
+            else -> "🎨"
+        }
+        26 -> when {
+            "gajah" in value -> "🐘"
+            "sapi" in value -> "🐄"
+            "burung" in value -> "🐦"
+            "ikan" in value -> "🐟"
+            "kelinci" in value -> "🐰"
+            "kucing" in value -> "🐱"
+            "ular" in value -> "🐍"
+            else -> "🐾"
+        }
+        28 -> when {
+            "kucing" in value -> "🐱"
+            "sapi" in value -> "🐄"
+            "bebek" in value -> "🦆"
+            "anjing" in value -> "🐶"
+            "ayam" in value -> "🐓"
+            else -> "🔊"
+        }
+        29 -> when {
+            "mata" in value -> "👀"
+            "telinga" in value -> "👂"
+            "kaki" in value -> "🦶"
+            "hidung" in value -> "👃"
+            "tangan" in value -> "✋"
+            else -> "🧍"
+        }
+        else -> "✨"
+    }
+}
+
 @Composable
 private fun MotionChoiceArena(
     game: GameDefinition,
@@ -370,7 +438,7 @@ private fun MotionChoiceArena(
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(listOf("①", "②", "③").getOrElse(index) { "•" }, color = Color(0xFFFFD166), style = MaterialTheme.typography.headlineMedium)
+                            Text(gameOptionEmoji(game.id, option), style = MaterialTheme.typography.headlineMedium)
                             Text(option, color = Color.White, style = MaterialTheme.typography.titleLarge)
                             if (selected) Text("PILIHAN AKTIF", color = Color(0xFFFFD166), style = MaterialTheme.typography.labelSmall)
                         }
